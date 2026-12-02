@@ -21,7 +21,7 @@ config:
 	$(COMPOSE_CMD) -f $(COMPOSE_FILE) config
 
 up:
-	$(COMPOSE_CMD) -f $(COMPOSE_FILE) up -d --build
+	$(COMPOSE_CMD) -f $(COMPOSE_FILE) up -d --build --pull always
 
 down:
 	$(COMPOSE_CMD) -f $(COMPOSE_FILE) down

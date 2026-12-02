@@ -472,6 +472,24 @@ spec:
                 secretKeyRef:
                   name: media-sync-secrets
                   key: webhook-secret-token
+            - name: SLACK_BOT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: media-sync-secrets
+                  key: slack-bot-token
+                  optional: true
+            - name: SLACK_WEBHOOK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: media-sync-secrets
+                  key: slack-webhook-url
+                  optional: true
+            - name: SLACK_NOTIFICATION_CHANNEL
+              valueFrom:
+                secretKeyRef:
+                  name: media-sync-secrets
+                  key: slack-notification-channel
+                  optional: true
           ports:
             - containerPort: 5050
               name: webhook

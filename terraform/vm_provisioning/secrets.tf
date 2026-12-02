@@ -183,11 +183,14 @@ resource "kubernetes_secret_v1" "media_sync_secrets" {
   type = "Opaque"
 
   data = {
-    "nordlynx-private-key" = var.nordlynx_private_key
-    "prowlarr-api-key"     = var.prowlarr_api_key
-    "qbit-password"        = var.qbit_password
-    "plex-token"           = var.plex_token
-    "webhook-secret-token" = var.jarvis_webhook_secret_token
+    "nordlynx-private-key"       = var.nordlynx_private_key
+    "prowlarr-api-key"           = var.prowlarr_api_key
+    "qbit-password"              = var.qbit_password
+    "plex-token"                 = var.plex_token
+    "webhook-secret-token"       = var.jarvis_webhook_secret_token
+    "slack-bot-token"            = var.jarvis_slack_bot_token
+    "slack-webhook-url"          = var.slack_webhook_url
+    "slack-notification-channel" = length(trimspace(var.slack_notification_channel)) > 0 ? var.slack_notification_channel : var.jarvis_slack_alerts_channel
   }
 }
 
