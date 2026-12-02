@@ -7,6 +7,7 @@
 services:
   vpn-media-sync:
     image: ghcr.io/manuelsaleta/vpn-media-sync:latest
+    pull_policy: always
     container_name: media-sync-worker
     network_mode: "service:nordlynx"
     depends_on:
@@ -26,11 +27,16 @@ services:
       - "homepage.description=.NET 10 Acquisition & Sync Worker"
     environment:
       - TZ=${TZ:-America/New_York}
+      - DOTNET_RUNNING_IN_CONTAINER=true
       - CONFIG_PATH=/app/appsettings.json
       - PROWLARR_API_KEY=${PROWLARR_API_KEY:-}
       - QBIT_PASSWORD=${QBIT_PASSWORD:-}
       - PLEX_SERVER_URL=${PLEX_SERVER_URL:-}
       - PLEX_TOKEN=${PLEX_TOKEN:-}
+      - WEBHOOK_SECRET_TOKEN=${WEBHOOK_SECRET_TOKEN:-}
+      - SLACK_WEBHOOK_URL=${SLACK_WEBHOOK_URL:-}
+      - SLACK_BOT_TOKEN=${SLACK_BOT_TOKEN:-}
+      - SLACK_NOTIFICATION_CHANNEL=${SLACK_NOTIFICATION_CHANNEL:-}
       - POPULAR_TV_URL=${POPULAR_TV_URL:-}
       - ENABLE_TRENDING_FEEDS=${ENABLE_TRENDING_FEEDS:-true}
     volumes:

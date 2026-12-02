@@ -50,12 +50,14 @@ karakeep_meili_master_key   = "your-meilisearch-master-key"
 karakeep_nextauth_secret    = "your-nextauth-secret-string"
 plex_claim_token            = ""
 
-# Media Acquisition Pipeline (Prowlarr + NordVPN + Rsync)
+# Media Acquisition Pipeline (Prowlarr + NordVPN + Rsync + Simple.Sdk Slack Notifications)
 nordlynx_private_key           = "your-nordlynx-wireguard-private-key"
 prowlarr_api_key               = "your-prowlarr-api-key"
 qbit_password                  = "your-qbittorrent-password"
 plex_token                     = "your-plex-api-token"
 mediasync_ssh_private_key_path = "~/.ssh/id_ed25519_mediasync"
+slack_webhook_url              = ""
+slack_notification_channel     = "C0123456789"
 
 # Jarvis.Sharp SlackOps & Alert Remediation Daemon
 jarvis_slack_bot_token      = "xoxb-your-slack-bot-token"

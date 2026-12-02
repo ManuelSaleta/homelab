@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-11
-- **Related Issues:** [#39](https://github.com/ManuelSaleta/homelab/issues/39), [#42](https://github.com/ManuelSaleta/homelab/issues/42)
+- **Related Issues:** [#39](https://github.com/ManuelSaleta/homelab/issues/39), [#42](https://github.com/ManuelSaleta/homelab/issues/42), [#80](https://github.com/ManuelSaleta/homelab/issues/80)
 
 ---
 
@@ -73,6 +73,11 @@ flowchart TD
 | **Antigravity CLI Auth** | Requires extracting and rotating session tokens inside a container | Uses existing authenticated `agy` CLI installation natively |
 | **Cluster Memory Impact** | Consumes worker RAM on memory-constrained 16 GB `mothership` host | **Zero K3s cluster overhead**; runs as a lightweight `systemd --user` service |
 | **Network Ingress** | Outbound Socket Mode WSS | Outbound Socket Mode WSS |
+
+### 3.5 Standardized Outbound Slack Notifications: `Simple.Sdk`
+
+- All `.NET 10` homelab workloads (such as `vpn-media-sync` powered by `Sync.Sharp` `0.0.2+`) standardize outbound Slack notifications on [`Simple.Sdk`](https://www.nuget.org/packages/Simple.Sdk/) (`IClientProvider<SlackClient>`) rather than hand-written webhook `HttpClient` callers.
+- Container and Kubernetes deployments bind `SLACK_BOT_TOKEN`, `SLACK_WEBHOOK_URL`, and `SLACK_NOTIFICATION_CHANNEL` from `media-sync-secrets` (`secrets.tf`), relying on `Simple.Sdk`'s built-in graceful no-op when unconfigured and warning-only failure isolation so transient Slack outages never interrupt media acquisition or transfers.
 
 ---
 

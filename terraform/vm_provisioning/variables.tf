@@ -325,4 +325,17 @@ variable "jarvis_webhook_secret_token" {
   sensitive   = true
 }
 
+variable "slack_webhook_url" {
+  type        = string
+  description = "Optional Slack Incoming Webhook URL for Simple.Sdk outbound notifications in vpn-media-sync"
+  default     = ""
+  sensitive   = true
+}
+
+variable "slack_notification_channel" {
+  type        = string
+  description = "Optional Slack channel ID or name for vpn-media-sync (Simple.Sdk) lifecycle notifications; falls back to jarvis_slack_alerts_channel when empty"
+  default     = ""
+}
+
 
