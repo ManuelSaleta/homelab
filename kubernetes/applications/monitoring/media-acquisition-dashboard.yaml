@@ -77,7 +77,7 @@ data:
           "targets": [
             {
               "datasource": { "type": "prometheus", "uid": "prometheus" },
-              "expr": "sum(kube_pod_container_status_running{namespace=~\"$namespace\", container=~\"nordlynx|prowlarr|qbittorrent|vpn-media-sync\"}) OR on() vector(0)",
+              "expr": "sum(kube_pod_container_status_running{namespace=~\"$namespace\", container=~\"nordlynx|prowlarr|radarr|qbittorrent|vpn-media-sync\"}) OR on() vector(0)",
               "legendFormat": "Active Containers",
               "refId": "A"
             }
@@ -117,7 +117,7 @@ data:
           "targets": [
             {
               "datasource": { "type": "prometheus", "uid": "prometheus" },
-              "expr": "sum(kube_pod_container_status_restarts_total{namespace=~\"$namespace\", container=~\"nordlynx|prowlarr|qbittorrent|vpn-media-sync\"}) OR on() vector(0)",
+              "expr": "sum(kube_pod_container_status_restarts_total{namespace=~\"$namespace\", container=~\"nordlynx|prowlarr|radarr|qbittorrent|vpn-media-sync\"}) OR on() vector(0)",
               "legendFormat": "Restarts",
               "refId": "A"
             }
@@ -698,10 +698,11 @@ data:
               { "selected": true, "text": "All", "value": "$__all" },
               { "selected": false, "text": "nordlynx", "value": "nordlynx" },
               { "selected": false, "text": "prowlarr", "value": "prowlarr" },
+              { "selected": false, "text": "radarr", "value": "radarr" },
               { "selected": false, "text": "qbittorrent", "value": "qbittorrent" },
               { "selected": false, "text": "vpn-media-sync", "value": "vpn-media-sync" }
             ],
-            "query": "nordlynx,prowlarr,qbittorrent,vpn-media-sync"
+            "query": "nordlynx,prowlarr,radarr,qbittorrent,vpn-media-sync"
           },
           {
             "current": { "selected": false, "value": "" },

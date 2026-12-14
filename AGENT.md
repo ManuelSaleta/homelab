@@ -100,8 +100,9 @@ Persistent data is mounted under `/mnt/export/storage` on `micro-nas` (`192.168.
 | **Navidrome (Data)** | `/mnt/export/storage/navidrome/data` | `navidrome-config-pv` | `navidrome-config-pvc` | `ReadWriteOnce` | SQLite database (`navidrome.db`), cache, player states |
 | **Navidrome (Music)** | `/mnt/export/storage/navidrome/music` | `navidrome-music-pv` | `navidrome-music-pvc` | `ReadOnlyMany` | Audio library files (MP3, FLAC, AAC) |
 | **Plex (Config & DB)** | `/mnt/export/storage/plex/config` | `plex-config-pv` | `plex-config-pvc` | `ReadWriteOnce` | Server metadata, preferences, media database (20Gi) |
-| **Plex (Media)** | `/mnt/export/storage/plex/media` | `plex-media-pv` | `plex-media-pvc` | `ReadOnlyMany` | Video library (500Gi, read-only to prevent deletion) |
+| **Plex (Media)** | `/mnt/export/storage/plex/media` | `plex-media-pv` | `plex-media-pvc` | `ReadWriteMany` | Video library (`readOnly: true` in Plex; RW in Radarr for atomic `.radarr-imports` upgrades) |
 | **Media-Sync (Prowlarr)** | `/mnt/export/storage/media-sync/prowlarr` | `prowlarr-config-pv` | `prowlarr-config-pvc` | `ReadWriteOnce` | Indexer proxy state & DB (5Gi) |
+| **Media-Sync (Radarr)** | `/mnt/export/storage/media-sync/radarr` | `radarr-config-pv` | `radarr-config-pvc` | `ReadWriteOnce` | Movie catalog & quality-upgrade DB (5Gi) |
 | **Media-Sync (qBit)** | `/mnt/export/storage/media-sync/qbittorrent` | `qbit-config-pv` | `qbit-config-pvc` | `ReadWriteOnce` | Client preferences & state (5Gi) |
 | **Media-Sync (State)** | `/mnt/export/storage/media-sync/state` | `mediasync-state-pv` | `mediasync-state-pvc` | `ReadWriteOnce` | Orchestrator JSON history store (2Gi) |
 | **Obsidian Vault** | `/mnt/export/storage/obsidian` | *N/A (Syncthing)* | *N/A* | User Space | Markdown notes synchronized via Syncthing over Tailscale |

@@ -30,6 +30,7 @@ services:
       - DOTNET_RUNNING_IN_CONTAINER=true
       - CONFIG_PATH=/app/appsettings.json
       - PROWLARR_API_KEY=${PROWLARR_API_KEY:-}
+      - RADARR_API_KEY=${RADARR_API_KEY:-}
       - QBIT_PASSWORD=${QBIT_PASSWORD:-}
       - PLEX_SERVER_URL=${PLEX_SERVER_URL:-}
       - PLEX_TOKEN=${PLEX_TOKEN:-}

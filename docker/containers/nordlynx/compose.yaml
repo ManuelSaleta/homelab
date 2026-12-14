@@ -30,6 +30,7 @@ services:
     ports:
       # WebUIs for containers sharing this network namespace (bound strictly to localhost)
       - "127.0.0.1:${PROWLARR_PORT:-9696}:9696"
+      - "127.0.0.1:${RADARR_PORT:-7878}:7878"
       - "127.0.0.1:${QBIT_WEBUI_PORT:-8080}:8080"
     environment:
       # Unconfigured placeholder: Set NORDLYNX_PRIVATE_KEY in .env

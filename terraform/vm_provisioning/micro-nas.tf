@@ -65,10 +65,12 @@ resource "proxmox_virtual_environment_file" "nas_cloud_config" {
       - mkdir -p /mnt/export/storage/navidrome/data
       - mkdir -p /mnt/export/storage/navidrome/music
       - mkdir -p /mnt/export/storage/plex/config
-      - mkdir -p /mnt/export/storage/plex/media
+      - mkdir -p /mnt/export/storage/plex/media/Movies
+      - mkdir -p /mnt/export/storage/plex/media/.radarr-imports
       - mkdir -p /mnt/export/storage/jellyfin/config
       - mkdir -p /mnt/export/storage/obsidian
       - mkdir -p /mnt/export/storage/media-sync/prowlarr
+      - mkdir -p /mnt/export/storage/media-sync/radarr
       - mkdir -p /mnt/export/storage/media-sync/qbittorrent
       - mkdir -p /mnt/export/storage/media-sync/state
 
@@ -92,6 +94,7 @@ resource "proxmox_virtual_environment_file" "nas_cloud_config" {
       - echo "/mnt/export/storage/plex/media ${var.k3s_manager_ip}(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=1000) 192.168.1.210(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=1000)" >> /etc/exports
       - echo "/mnt/export/storage/jellyfin/config ${var.k3s_manager_ip}(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=1000) 192.168.1.210(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=1000)" >> /etc/exports
       - echo "/mnt/export/storage/media-sync/prowlarr ${var.k3s_manager_ip}(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=1000) 192.168.1.210(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=1000)" >> /etc/exports
+      - echo "/mnt/export/storage/media-sync/radarr ${var.k3s_manager_ip}(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=1000) 192.168.1.210(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=1000)" >> /etc/exports
       - echo "/mnt/export/storage/media-sync/qbittorrent ${var.k3s_manager_ip}(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=1000) 192.168.1.210(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=1000)" >> /etc/exports
       - echo "/mnt/export/storage/media-sync/state ${var.k3s_manager_ip}(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=1000) 192.168.1.210(rw,sync,no_subtree_check,all_squash,anonuid=1000,anongid=1000)" >> /etc/exports
       - exportfs -rav

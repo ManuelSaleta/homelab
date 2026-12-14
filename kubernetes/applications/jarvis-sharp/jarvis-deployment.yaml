@@ -136,6 +136,12 @@ spec:
                 secretKeyRef:
                   name: jarvis-secrets
                   key: slack-alerts-channel
+            - name: SLACK_ACTIVITY_CHANNEL
+              valueFrom:
+                secretKeyRef:
+                  name: jarvis-secrets
+                  key: slack-activity-channel
+                  optional: true
             - name: GRAFANA_TOKEN
               valueFrom:
                 secretKeyRef:
@@ -157,6 +163,8 @@ spec:
                   name: jarvis-secrets
                   key: gemini-api-key
                   optional: true
+            - name: GEMINI_MODEL
+              value: "gemini-3.5-flash-lite"
           livenessProbe:
             httpGet:
               path: /healthz
