@@ -264,6 +264,13 @@ variable "prowlarr_api_key" {
   sensitive   = true
 }
 
+variable "radarr_api_key" {
+  type        = string
+  description = "API key for Radarr movie catalog & quality upgrade authority"
+  default     = ""
+  sensitive   = true
+}
+
 variable "qbit_password" {
   type        = string
   description = "WebUI admin password for qBittorrent"
@@ -315,6 +322,12 @@ variable "jarvis_user_whitelist" {
 variable "jarvis_slack_alerts_channel" {
   type        = string
   description = "Slack channel ID where Grafana/Loki alerts are posted for Jarvis.Sharp triage"
+  default     = ""
+}
+
+variable "jarvis_slack_activity_channel" {
+  type        = string
+  description = "Dedicated Slack channel ID for routine homelab & media-sync activity (isolated from alerts; falls back to jarvis_slack_alerts_channel when empty)"
   default     = ""
 }
 

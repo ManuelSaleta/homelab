@@ -1,0 +1,29 @@
+# ==============================================================================
+# Container: radarr (Movie Catalog & Automatic Quality Upgrade Authority)
+# Image:     lscr.io/linuxserver/radarr:latest
+# Role:      Exposes movie catalog & cutoff-unmet quality upgrades (/api/v3) on :7878.
+#            Routed strictly through the nordlynx container network namespace.
+# ==============================================================================
+services:
+  radarr:
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: media-radarr
+    network_mode: "service:nordlynx"
+    depends_on:
+      - nordlynx
+    security_opt:
+      - no-new-privileges:true
+    labels:
+      - "homepage.group=Media"
+      - "homepage.name=Radarr"
+      - "homepage.icon=radarr"
+      - "homepage.href=http://localhost:7878"
+      - "homepage.description=Movie Catalog & Quality Upgrades"
+    environment:
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-America/New_York}
+    volumes:
+      - ${RADARR_CONFIG_DIR:-./data/radarr}:/config:z
+      - ${PLEX_MEDIA_ROOT_DIR:-./data/plex-media}:/media-root:z
+    restart: unless-stopped

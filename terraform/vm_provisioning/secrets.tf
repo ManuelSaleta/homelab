@@ -185,12 +185,13 @@ resource "kubernetes_secret_v1" "media_sync_secrets" {
   data = {
     "nordlynx-private-key"       = var.nordlynx_private_key
     "prowlarr-api-key"           = var.prowlarr_api_key
+    "radarr-api-key"             = var.radarr_api_key
     "qbit-password"              = var.qbit_password
     "plex-token"                 = var.plex_token
     "webhook-secret-token"       = var.jarvis_webhook_secret_token
     "slack-bot-token"            = var.jarvis_slack_bot_token
     "slack-webhook-url"          = var.slack_webhook_url
-    "slack-notification-channel" = length(trimspace(var.slack_notification_channel)) > 0 ? var.slack_notification_channel : var.jarvis_slack_alerts_channel
+    "slack-notification-channel" = length(trimspace(var.slack_notification_channel)) > 0 ? var.slack_notification_channel : (length(trimspace(var.jarvis_slack_activity_channel)) > 0 ? var.jarvis_slack_activity_channel : var.jarvis_slack_alerts_channel)
   }
 }
 
@@ -216,14 +217,15 @@ resource "kubernetes_secret_v1" "jarvis_secrets" {
   type = "Opaque"
 
   data = {
-    "slack-bot-token"      = var.jarvis_slack_bot_token
-    "slack-app-token"      = var.jarvis_slack_app_token
-    "user-whitelist"       = var.jarvis_user_whitelist
-    "slack-alerts-channel" = var.jarvis_slack_alerts_channel
-    "grafana-token"        = var.grafana_api_key
-    "webhook-secret-token" = var.jarvis_webhook_secret_token
-    "plex-token"           = var.plex_token
-    "gemini-api-key"       = var.jarvis_gemini_api_key
+    "slack-bot-token"        = var.jarvis_slack_bot_token
+    "slack-app-token"        = var.jarvis_slack_app_token
+    "user-whitelist"         = var.jarvis_user_whitelist
+    "slack-alerts-channel"   = var.jarvis_slack_alerts_channel
+    "slack-activity-channel" = length(trimspace(var.jarvis_slack_activity_channel)) > 0 ? var.jarvis_slack_activity_channel : var.jarvis_slack_alerts_channel
+    "grafana-token"          = var.grafana_api_key
+    "webhook-secret-token"   = var.jarvis_webhook_secret_token
+    "plex-token"             = var.plex_token
+    "gemini-api-key"         = var.jarvis_gemini_api_key
   }
 }
 

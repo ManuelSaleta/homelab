@@ -42,6 +42,39 @@ spec:
 apiVersion: v1
 kind: PersistentVolume
 metadata:
+  name: radarr-config-pv
+  labels:
+    type: nfs
+    app: media-sync
+spec:
+  capacity:
+    storage: 5Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  nfs:
+    server: 192.168.1.250
+    path: /mnt/export/storage/media-sync/radarr
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: radarr-config-pvc
+  namespace: media
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ""
+  resources:
+    requests:
+      storage: 5Gi
+  volumeName: radarr-config-pv
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
   name: qbit-config-pv
   labels:
     type: nfs
@@ -122,19 +155,25 @@ data:
       },
       "storage": {
         "lockFile": "/tmp/vpn-media-sync.lock",
-        "stateFilePath": "/state/state.json"
+        "stateFilePath": "/state/state.json",
+        "plexMoviesPrefix": "/media/Movies",
+        "localMoviesRoot": "/media-root/Movies"
       },
       "schedule": {
         "intervalMinutes": 30,
+        "activeDownloadPollSeconds": 30,
         "cronExpression": "*/30 * * * *",
         "webhookPort": 5050
       },
       "discovery": {
-        "provider": "Jarvis",
+        "provider": "Composite",
         "radarr": {
-          "baseUrl": "http://radarr-service.media.svc.cluster.local:7878",
+          "baseUrl": "http://127.0.0.1:7878",
           "syncOnImport": true,
-          "minimumAvailability": "released"
+          "minimumAvailability": "released",
+          "upgradeAllowed": true,
+          "maxUpgradesPerRun": 1,
+          "importScanRootDir": "/media-root/.radarr-imports"
         },
         "sonarr": {
           "baseUrl": "http://sonarr-service.media.svc.cluster.local:8989",
@@ -173,6 +212,7 @@ data:
           "categoryIds": [2000, 2040, 2045],
           "minSizeMb": 1500,
           "maxSizeMb": 16000,
+          "preferHevc": true,
           "allowedPatterns": ["1080p", "2160p", "4K"],
           "blockedPatterns": [
             "720p",
@@ -224,6 +264,7 @@ data:
         "sshHost": "192.168.1.250",
         "sshKey": "/home/appuser/.ssh/id_ed25519_mediasync",
         "destMoviesDir": "Movies",
+        "destMoviesUpgradeDir": ".radarr-imports",
         "destTvDir": "TV Shows",
         "chown": "1000:1000",
         "removeLocalAfterSync": false
@@ -373,6 +414,34 @@ spec:
             - name: prowlarr-config
               mountPath: /config
 
+        # 2b. Radarr Movie Catalog & Quality Upgrade Authority (Shares Pod network -> 127.0.0.1:7878)
+        - name: radarr
+          image: lscr.io/linuxserver/radarr:latest
+          securityContext:
+            allowPrivilegeEscalation: false
+          env:
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+            - name: TZ
+              value: "America/New_York"
+          ports:
+            - containerPort: 7878
+              name: radarr-http
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "192Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          volumeMounts:
+            - name: radarr-config
+              mountPath: /config
+            - name: plex-media
+              mountPath: /media-root
+
         # 3. qBittorrent-nox (Shares Pod network -> 127.0.0.1:8080, stages to local emptyDir)
         - name: qbittorrent
           image: lscr.io/linuxserver/qbittorrent:latest
@@ -452,6 +521,12 @@ spec:
                 secretKeyRef:
                   name: media-sync-secrets
                   key: prowlarr-api-key
+            - name: RADARR_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: media-sync-secrets
+                  key: radarr-api-key
+                  optional: true
             - name: QBIT_PASSWORD
               valueFrom:
                 secretKeyRef:
@@ -513,6 +588,9 @@ spec:
               mountPath: /app/appsettings.json
               subPath: appsettings.json
               readOnly: true
+            - name: plex-media
+              mountPath: /media-root/Movies
+              subPath: Movies
       volumes:
         - name: tun-device
           hostPath:
@@ -524,6 +602,12 @@ spec:
         - name: prowlarr-config
           persistentVolumeClaim:
             claimName: prowlarr-config-pvc
+        - name: radarr-config
+          persistentVolumeClaim:
+            claimName: radarr-config-pvc
+        - name: plex-media
+          persistentVolumeClaim:
+            claimName: plex-media-pvc
         - name: qbit-config
           persistentVolumeClaim:
             claimName: qbit-config-pvc
@@ -559,6 +643,23 @@ spec:
   ports:
     - port: 9696
       targetPort: 9696
+      protocol: TCP
+      name: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: radarr-service
+  namespace: media
+  labels:
+    app: media-acquisition
+spec:
+  type: ClusterIP
+  selector:
+    app: media-acquisition
+  ports:
+    - port: 7878
+      targetPort: 7878
       protocol: TCP
       name: http
 ---
@@ -610,6 +711,34 @@ spec:
                 name: prowlarr-service
                 port:
                   number: 9696
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: radarr-ingress
+  namespace: media
+  annotations:
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/name: "Radarr"
+    gethomepage.dev/group: "Media"
+    gethomepage.dev/icon: "radarr"
+    gethomepage.dev/description: "Movie Catalog & Quality Upgrades"
+    gethomepage.dev/href: "https://radarr.${DOMAIN_NAME}/"
+    gethomepage.dev/pod-selector: "app=media-acquisition"
+    traefik.ingress.kubernetes.io/router.entrypoints: web, websecure
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: radarr.${DOMAIN_NAME}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: radarr-service
+                port:
+                  number: 7878
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
