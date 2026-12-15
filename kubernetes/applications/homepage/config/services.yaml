@@ -58,18 +58,8 @@
         icon: github.png
         href: https://github.com/ManuelSaleta
         description: Manuel Saleta on GitHub
-# Monitoring stack (kube-prometheus-stack, Grafana) currently uninstalled
-# - Monitoring:
-#     - Grafana:
-#         icon: grafana.png
-#         href: http://promstack-grafana.monitoring.svc.cluster.local:80
-#         widget:
-#           type: grafana
-#           version: 2
-#           url: http://promstack-grafana.monitoring.svc.cluster.local:80
-#           username: "{{HOMEPAGE_VAR_GRAFANA_USERNAME}}"
-#           password: "{{HOMEPAGE_VAR_GRAFANA_PASSWORD}}"
-#           show_dashboards: true
-#           show_datasources: true
-#           show_alerts: true
+# Note: Cluster Ingress workloads and live widgets (Media: Plex, Radarr, Prowlarr,
+# qBittorrent, Media Sync; Monitoring: Grafana, Jarvis.Sharp, Uptime Kuma;
+# Network: Pi-hole; Security: Vaultwarden) are auto-discovered via gethomepage.dev/*
+# annotations in their respective Kubernetes deployment/Ingress manifests.
 

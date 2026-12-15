@@ -114,7 +114,7 @@ spec:
                 secretKeyRef:
                   name: proxmox-secret
                   key: PROXMOX_TOKEN_SECRET
-            # Granafa Secrets
+            # Grafana Secrets
             - name: HOMEPAGE_VAR_GRAFANA_API_KEY
               valueFrom:
                 secretKeyRef:
@@ -130,6 +130,27 @@ spec:
                 secretKeyRef:
                   name: grafana-secret
                   key: GRAFANA_PASSWORD
+            # Media Stack Widget Secrets (Radarr, Prowlarr, qBittorrent, Plex)
+            - name: HOMEPAGE_VAR_RADARR_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: homepage-media-secret
+                  key: RADARR_API_KEY
+            - name: HOMEPAGE_VAR_PROWLARR_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: homepage-media-secret
+                  key: PROWLARR_API_KEY
+            - name: HOMEPAGE_VAR_QBIT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: homepage-media-secret
+                  key: QBIT_PASSWORD
+            - name: HOMEPAGE_VAR_PLEX_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: homepage-media-secret
+                  key: PLEX_TOKEN
             # Allowed Hosts: Explicitly whitelist trusted host domains (no wildcards)
             - name: HOMEPAGE_ALLOWED_HOSTS
               value: "homepage.${DOMAIN_NAME},localhost,127.0.0.1"

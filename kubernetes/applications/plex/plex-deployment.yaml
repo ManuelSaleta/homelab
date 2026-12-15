@@ -185,7 +185,11 @@ metadata:
     gethomepage.dev/name: "Plex"
     gethomepage.dev/group: "Media"
     gethomepage.dev/icon: "plex"
+    gethomepage.dev/description: "Media Streaming Server"
     gethomepage.dev/href: "https://plex.${DOMAIN_NAME}/"
+    gethomepage.dev/widget.type: "plex"
+    gethomepage.dev/widget.url: "http://plex-service.media.svc.cluster.local:32400"
+    gethomepage.dev/widget.key: "{{HOMEPAGE_VAR_PLEX_TOKEN}}"
     gethomepage.dev/pod-selector: "app=plex-media-server"
     traefik.ingress.kubernetes.io/router.entrypoints: web, websecure
 spec:
