@@ -119,6 +119,22 @@ resource "kubernetes_secret_v1" "grafana-secret" {
   }
 }
 
+resource "kubernetes_secret_v1" "homepage_media_secret" {
+  metadata {
+    name      = "homepage-media-secret"
+    namespace = "networking" # Enables Homepage Media Widgets (Radarr, Prowlarr, qBittorrent, Plex) in networking namespace
+  }
+
+  type = "Opaque"
+
+  data = {
+    RADARR_API_KEY   = var.radarr_api_key
+    PROWLARR_API_KEY = var.prowlarr_api_key
+    QBIT_PASSWORD    = var.qbit_password
+    PLEX_TOKEN       = var.plex_token
+  }
+}
+
 resource "kubernetes_secret_v1" "promstack_grafana_secret" {
   metadata {
     name      = "promstack-grafana"

@@ -213,6 +213,7 @@ K3S_TARGETS   := kubernetes_secret_v1.vaultwarden_secret \
                  kubernetes_secret_v1.pihole_secret \
                  kubernetes_secret_v1.proxmox_secret \
                  kubernetes_secret_v1.grafana-secret \
+                 kubernetes_secret_v1.homepage_media_secret \
                  kubernetes_secret_v1.promstack_grafana_secret \
                  kubernetes_secret_v1.karakeep_secret \
                  kubernetes_secret_v1.plex_secret \

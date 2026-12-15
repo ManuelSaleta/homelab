@@ -696,6 +696,9 @@ metadata:
     gethomepage.dev/icon: "prowlarr"
     gethomepage.dev/description: "Torrent Indexer Manager"
     gethomepage.dev/href: "https://prowlarr.${DOMAIN_NAME}/"
+    gethomepage.dev/widget.type: "prowlarr"
+    gethomepage.dev/widget.url: "http://prowlarr-service.media.svc.cluster.local:9696"
+    gethomepage.dev/widget.key: "{{HOMEPAGE_VAR_PROWLARR_API_KEY}}"
     gethomepage.dev/pod-selector: "app=media-acquisition"
     traefik.ingress.kubernetes.io/router.entrypoints: web, websecure
 spec:
@@ -724,6 +727,9 @@ metadata:
     gethomepage.dev/icon: "radarr"
     gethomepage.dev/description: "Movie Catalog & Quality Upgrades"
     gethomepage.dev/href: "https://radarr.${DOMAIN_NAME}/"
+    gethomepage.dev/widget.type: "radarr"
+    gethomepage.dev/widget.url: "http://radarr-service.media.svc.cluster.local:7878"
+    gethomepage.dev/widget.key: "{{HOMEPAGE_VAR_RADARR_API_KEY}}"
     gethomepage.dev/pod-selector: "app=media-acquisition"
     traefik.ingress.kubernetes.io/router.entrypoints: web, websecure
 spec:
@@ -752,6 +758,10 @@ metadata:
     gethomepage.dev/icon: "qbittorrent"
     gethomepage.dev/description: "BitTorrent Download Client"
     gethomepage.dev/href: "https://qbit.${DOMAIN_NAME}/"
+    gethomepage.dev/widget.type: "qbittorrent"
+    gethomepage.dev/widget.url: "http://qbittorrent-service.media.svc.cluster.local:8080"
+    gethomepage.dev/widget.username: "admin"
+    gethomepage.dev/widget.password: "{{HOMEPAGE_VAR_QBIT_PASSWORD}}"
     gethomepage.dev/pod-selector: "app=media-acquisition"
     traefik.ingress.kubernetes.io/router.entrypoints: web, websecure
 spec:
