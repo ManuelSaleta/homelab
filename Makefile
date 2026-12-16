@@ -37,7 +37,9 @@ TEST_DOMAIN_NAME := test.$(DOMAIN_NAME)
 endif
 
 STAGE_SCRIPT := kubernetes/scripts/stage-pipeline.sh
-APP ?= all
+MAINT_DIR    := scripts/maintenance
+APP   ?= all
+STAGE ?= all
 
 # Manifest substitution helper macros (substitutes ${DOMAIN_NAME}, ${HOMELAB_DOMAIN}, and ${TEST_DOMAIN_NAME} safely anywhere in YAML)
 APPLY_YAML  = DOMAIN_NAME=$(DOMAIN_NAME) HOMELAB_DOMAIN=$(DOMAIN_NAME) TEST_DOMAIN_NAME=$(TEST_DOMAIN_NAME) envsubst '$${DOMAIN_NAME} $${HOMELAB_DOMAIN} $${TEST_DOMAIN_NAME}' < $(1) | kubectl apply -f -
@@ -58,6 +60,7 @@ DELETE_YAML = DOMAIN_NAME=$(DOMAIN_NAME) HOMELAB_DOMAIN=$(DOMAIN_NAME) TEST_DOMA
 .PHONY: install-loki install-alloy install-promstack grafana-pass promstack-install-all promstack-clean
 .PHONY: test-render test-validate test-up test-verify test-down promote rollback-prod
 .PHONY: secrets-check secrets-scan gitleaks-install husky-install
+.PHONY: maintenance-preflight maintenance-backup maintenance-upgrade maintenance-postcheck maintenance-all
 
 # ==============================================================================
 # 📋 HELP MENU SYSTEM
@@ -130,6 +133,13 @@ help: ## Show this interactive help menu with descriptions
 	@echo "  make grafana-up/down       - Target deployment specifically for Grafana layer"
 	@echo "  make promstack-clean       - Complete teardown of Loki, Alloy, and Prom-Stack"
 	@echo "  make grafana-pass          - Fetch and decode the active Grafana admin password"
+	@echo ""
+	@echo "Host & Cluster Maintenance Pipeline (Proxmox + Ubuntu 26.04.1 Rebuild):"
+	@echo "  make maintenance-preflight              - Read-only pre-flight audit & baseline capture"
+	@echo "  make maintenance-backup                 - Export non-NFS state, vzdump snapshots & cleanup"
+	@echo "  make maintenance-upgrade [STAGE=x]      - Upgrade Proxmox host & rebuild K3s VMs (host|vms|all)"
+	@echo "  make maintenance-postcheck              - Post-upgrade cleanup, health gates & sitrep report"
+	@echo "  make maintenance-all                    - Run full gated maintenance pipeline end-to-end"
 	@echo "========================================================================"
 	@echo ""
 	@echo "Parsed Inline Macro Tasks:"
@@ -536,5 +546,25 @@ promote: ## Stage in test -> verify health gates -> promote to production (auto-
 
 rollback-prod: ## Roll back production deployment(s) for APP to previous revision
 	@DOMAIN_NAME=$(DOMAIN_NAME) TEST_DOMAIN_NAME=$(TEST_DOMAIN_NAME) $(STAGE_SCRIPT) rollback-prod $(APP)
+
+# ==============================================================================
+# 🛠️ HOST & CLUSTER MAINTENANCE PIPELINE (Issue #84)
+# ==============================================================================
+
+maintenance-preflight: ## Read-only pre-flight validation of IaC, SSH, Proxmox, ISO, NFS & K3s health
+	@DOMAIN_NAME=$(DOMAIN_NAME) $(MAINT_DIR)/preflight_check.sh
+
+maintenance-backup: ## Back up IaC, /etc/pve, non-NFS K3s volumes, vzdump snapshots & pre-clean
+	@DOMAIN_NAME=$(DOMAIN_NAME) $(MAINT_DIR)/backup_cleanup.sh
+
+maintenance-upgrade: ## Upgrade Proxmox host OS and/or rebuild K3s VMs onto Ubuntu 26.04.1 (STAGE=host|vms|all)
+	@DOMAIN_NAME=$(DOMAIN_NAME) STAGE=$(STAGE) $(MAINT_DIR)/system_upgrade.sh $(STAGE)
+
+maintenance-postcheck: ## Run post-upgrade cleanup, before/after version checks & health gates
+	@DOMAIN_NAME=$(DOMAIN_NAME) $(MAINT_DIR)/post_check.sh
+
+maintenance-all: maintenance-preflight maintenance-backup maintenance-upgrade maintenance-postcheck ## Execute full 4-stage gated maintenance pipeline
+	@echo "✅ Full maintenance pipeline completed successfully."
+
 
 

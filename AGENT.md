@@ -276,3 +276,8 @@ Always prefer Makefile targets over raw CLI invocations:
 | `make test-down [APP=x]` | Tear down staged test workload(s) |
 | `make promote [APP=x]` | Stage in test -> verify health gates -> promote to production (with auto-rollback on failure) |
 | `make rollback-prod [APP=x]` | Roll back production deployment(s) via `kubectl rollout undo` |
+| `make maintenance-preflight` | Read-only pre-flight audit of IaC, SSH, Proxmox storage/ISO, Micro-NAS exports, and K3s health |
+| `make maintenance-backup` | Export non-NFS VM-local state, create Proxmox `vzdump` rollback archives, and run pre-upgrade cleanup |
+| `make maintenance-upgrade [STAGE=x]` | Upgrade Proxmox VE host (`host`), rebuild K3s VMs onto Ubuntu 26.04.1 (`vms`, preserving `micro-nas`), or `all` |
+| `make maintenance-postcheck` | Post-upgrade cleanup, before/after version matrix, and full cluster/HTTPS/WireGuard sitrep gates |
+| `make maintenance-all` | Execute the full 4-stage gated maintenance pipeline sequentially |
