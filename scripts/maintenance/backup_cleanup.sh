@@ -83,12 +83,16 @@ else
   log_ok "Archived mothership /etc/pve & network interfaces ($(du -h "${ARTIFACT_DIR}/mothership-pve-configs.tar.gz" | awk '{print $1}'))"
 fi
 
-# Micro-NAS /etc/exports and Syncthing config (excluding index-*.db caches)
+# Micro-NAS /etc/exports and Syncthing config (supports both ~/.local/state/syncthing and ~/.config/syncthing, excluding index-*.db caches)
 if [[ "${DRY_RUN}" == "1" ]]; then
   log_info "[DRY-RUN] Archive ${NAS_HOST}:/etc/exports + syncthing config -> micro-nas-configs.tar.gz"
 else
-  ssh_ro "${NAS_HOST}" "sudo tar -czf - --exclude='index-*.db' /etc/exports /home/gman/.config/syncthing 2>/dev/null" \
-    > "${ARTIFACT_DIR}/micro-nas-configs.tar.gz"
+  ssh_ro "${NAS_HOST}" "
+    paths=(/etc/exports)
+    [[ -d /home/gman/.local/state/syncthing ]] && paths+=(/home/gman/.local/state/syncthing)
+    [[ -d /home/gman/.config/syncthing ]] && paths+=(/home/gman/.config/syncthing)
+    sudo tar -czf - --exclude='index-*.db' \"\${paths[@]}\" 2>/dev/null
+  " > "${ARTIFACT_DIR}/micro-nas-configs.tar.gz"
   tar -tzf "${ARTIFACT_DIR}/micro-nas-configs.tar.gz" >/dev/null
   log_ok "Archived micro-nas /etc/exports & Syncthing config ($(du -h "${ARTIFACT_DIR}/micro-nas-configs.tar.gz" | awk '{print $1}'))"
 fi
