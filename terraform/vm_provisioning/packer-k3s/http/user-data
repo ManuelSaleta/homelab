@@ -9,7 +9,6 @@ autoinstall:
 
   user-data:
     disable_root: true
-    lock_passwd: true
 
   shutdown: reboot
 
@@ -34,7 +33,9 @@ autoinstall:
   late-commands:
     # 1. Clear cloud-init states so it treats the first real boot cleanly
     - curtin in-target -- cloud-init clean
-    # 2. Fix passwordless sudo by writing a dedicated drop-in file directly into the target filesystem
+    # 2. Lock user password in /etc/shadow (enforce SSH key-only login after Subiquity identity step)
+    - curtin in-target -- passwd -l ${ssh_username}
+    # 3. Fix passwordless sudo by writing a dedicated drop-in file directly into the target filesystem
     - echo "${ssh_username} ALL=(ALL) NOPASSWD:ALL" > /target/etc/sudoers.d/${ssh_username}
     - chmod 440 /target/etc/sudoers.d/${ssh_username}
     - echo 'Autoinstall complete'

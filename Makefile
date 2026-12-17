@@ -187,7 +187,7 @@ p-validate: p-init ## Check the Packer syntax and configuration variables
 
 p-build: p-validate ## Standard automated VM template build on Proxmox
 	@echo "=> Starting production Packer build..."
-	cd $(PACKER_DIR) && packer build -var-file="$(PACKER_VARS)" $(PACKER_FILE)
+	cd $(PACKER_DIR) && PKR_VAR_vm_password_hash="$$(openssl passwd -6 "$$(openssl rand -hex 32)")" packer build -var-file="$(PACKER_VARS)" $(PACKER_FILE)
 
 p-debug: p-validate ## Interactive debug build (pauses on steps, keeps SSH open)
 	@echo "=> Starting debug Packer build..."

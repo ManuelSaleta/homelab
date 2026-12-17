@@ -137,27 +137,52 @@ run_host_upgrade() {
   log_info "Gracefully shutting down Proxmox guests (VM ${VM_WORKER_ID} -> VM ${VM_CONTROL_ID} -> CT ${CT_NAS_ID})..."
   ssh_mut "${PVE_HOST}" "
     set -e
-    if qm status ${VM_WORKER_ID} | grep -q running; then qm shutdown ${VM_WORKER_ID} --timeout 90; fi
-    if qm status ${VM_CONTROL_ID} | grep -q running; then qm shutdown ${VM_CONTROL_ID} --timeout 90; fi
-    if pct status ${CT_NAS_ID} | grep -q running; then pct shutdown ${CT_NAS_ID} --timeout 60; fi
+    if qm status ${VM_WORKER_ID} | grep -q running; then qm shutdown ${VM_WORKER_ID} --timeout 120 || qm stop ${VM_WORKER_ID}; fi
+    if qm status ${VM_CONTROL_ID} | grep -q running; then qm shutdown ${VM_CONTROL_ID} --timeout 120 || qm stop ${VM_CONTROL_ID}; fi
+    if pct status ${CT_NAS_ID} | grep -q running; then pct shutdown ${CT_NAS_ID} --timeout 60 || pct stop ${CT_NAS_ID}; fi
     qm status ${VM_WORKER_ID} | grep -q stopped
     qm status ${VM_CONTROL_ID} | grep -q stopped
     pct status ${CT_NAS_ID} | grep -q stopped
   "
   log_ok "All guests cleanly stopped."
 
+  PRE_BOOT_ID=""
+  if [[ "${DRY_RUN}" != "1" ]]; then
+    PRE_BOOT_ID="$(ssh_ro "${PVE_HOST}" "cat /proc/sys/kernel/random/boot_id" | tr -d '\r\n')"
+  fi
+
   # Strictly enforce AGENT.md Section 7: NEVER use 'apt upgrade' on Proxmox VE!
   log_info "Running Proxmox VE dist-upgrade on ${PVE_HOST}..."
   ssh_mut "${PVE_HOST}" \
     "DEBIAN_FRONTEND=noninteractive apt-get update && DEBIAN_FRONTEND=noninteractive apt-get dist-upgrade -y -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confold'"
 
-  log_info "Triggering reboot on mothership (${PVE_HOST})..."
+  log_info "Triggering reboot on mothership (${PVE_HOST}, pre-reboot boot_id=${PRE_BOOT_ID:-dry-run})..."
   ssh_mut "${PVE_HOST}" "nohup bash -c 'sleep 2 && systemctl reboot' >/dev/null 2>&1 &" || true
+
   if [[ "${DRY_RUN}" != "1" ]]; then
-    sleep 20
+    log_info "Waiting for mothership (${PVE_IP}) to complete reboot and report a new kernel boot_id..."
+    local reboot_elapsed=0
+    local cur_boot_id=""
+    sleep 10
+    while (( reboot_elapsed < 420 )); do
+      if nc -z -w 3 "${PVE_IP}" 22 >/dev/null 2>&1; then
+        cur_boot_id="$(ssh_ro "${PVE_HOST}" "cat /proc/sys/kernel/random/boot_id" 2>/dev/null | tr -d '\r\n' || true)"
+        if [[ -n "${cur_boot_id}" && "${cur_boot_id}" != "${PRE_BOOT_ID}" ]]; then
+          log_ok "Confirmed fresh kernel boot_id (${cur_boot_id}) after $((reboot_elapsed + 10))s."
+          break
+        fi
+      fi
+      sleep 5
+      reboot_elapsed=$((reboot_elapsed + 5))
+    done
+    if [[ -z "${cur_boot_id}" || "${cur_boot_id}" == "${PRE_BOOT_ID}" ]]; then
+      log_err "Timed out waiting for mothership (${PVE_IP}) to reboot into a new boot_id!"
+      exit 1
+    fi
+  else
+    wait_for_tcp "${PVE_IP}" "22" "mothership SSH" 360
   fi
 
-  wait_for_tcp "${PVE_IP}" "22" "mothership SSH" 360
   wait_for_tcp "${PVE_IP}" "8006" "Proxmox VE API" 180
 
   if [[ "${DRY_RUN}" != "1" ]]; then
@@ -184,6 +209,7 @@ run_host_upgrade() {
       sleep 10
       qm status ${VM_WORKER_ID} | grep -q running || qm start ${VM_WORKER_ID}
     "
+    wait_for_tcp "${CONTROL_IP}" "6443" "k3s-control-01 K8s API" 180
     run_cmd make -C "${ROOT_DIR}" wait-for-cluster
     run_cmd kubectl uncordon k3s-worker-01 || true
     log_ok "Host upgrade complete and existing K3s cluster resumed."
@@ -197,37 +223,61 @@ run_vms_upgrade() {
 
   wait_for_tcp "${NAS_IP}" "2049" "micro-nas NFS" 60
 
-  # 1. Remove old Packer template ID 777 so Packer can bake fresh Ubuntu 26.04.1 template
-  log_info "Rotating existing VM Template ID ${TEMPLATE_VM_ID} on mothership (if present)..."
-  assert_not_nas_id "${TEMPLATE_VM_ID}"
-  ssh_mut "${PVE_HOST}" "if qm status ${TEMPLATE_VM_ID} >/dev/null 2>&1; then qm destroy ${TEMPLATE_VM_ID} --purge; fi"
-
-  log_info "Baking fresh Ubuntu 26.04.1 LTS golden template (ID ${TEMPLATE_VM_ID}) via Packer..."
-  run_cmd make -C "${ROOT_DIR}" p-build
-
-  # 2. Targeted destruction of stateless compute VMs ONLY (never destroy-all!)
-  log_info "Destroying old K3s worker and control-plane VMs via targeted Makefile helpers..."
-  run_cmd make -C "${ROOT_DIR}" destroy-workers
-  run_cmd make -C "${ROOT_DIR}" destroy-manager
-
-  # 3. Verify Terraform plan touches ONLY compute resources and leaves micro_nas untouched
-  log_info "Validating Terraform compute plan (verifying micro_nas is untouched)..."
-  if [[ "${DRY_RUN}" != "1" ]]; then
-    terraform -chdir="${TERRAFORM_DIR}" validate
-    PLAN_TXT="${RUN_DIR}/infra-rebuild-plan.txt"
-    terraform -chdir="${TERRAFORM_DIR}" plan -no-color \
-      -target=proxmox_virtual_environment_vm.k3s_control \
-      -target=proxmox_virtual_environment_vm.k3s_worker \
-      -target=proxmox_virtual_environment_container.micro_nas > "${PLAN_TXT}"
-    if grep -E 'proxmox_virtual_environment_container\.micro_nas.*(destroyed|replaced)' "${PLAN_TXT}"; then
-      log_err "SAFETY ABORT: Terraform plan indicates micro_nas would be destroyed or replaced! Check ${PLAN_TXT}."
-      exit 1
+  # Free 10 GiB of physical RAM on the 16 GB hypervisor before spinning up Packer's 2 GiB build VM
+  # (merely stops VM 210 without destroying it yet, so rollback is instant if p-build fails)
+  if [[ "${SKIP_PACKER_BUILD:-0}" != "1" ]]; then
+    if [[ "${DRY_RUN}" == "1" ]]; then
+      log_info "[DRY-RUN] Drain and stop VM ${VM_WORKER_ID} (if running) to free 10 GiB RAM for Packer build"
+    elif ssh_ro "${PVE_HOST}" "qm status ${VM_WORKER_ID}" 2>/dev/null | grep -q running; then
+      log_info "Draining and stopping k3s-worker-01 (VM ${VM_WORKER_ID}) to free 10 GiB RAM for Packer build..."
+      if kubectl get --raw='/readyz' >/dev/null 2>&1; then
+        kubectl cordon k3s-worker-01 >/dev/null 2>&1 || true
+        kubectl drain k3s-worker-01 --ignore-daemonsets --delete-emptydir-data --force --timeout=120s || true
+      fi
+      ssh_mut "${PVE_HOST}" "qm shutdown ${VM_WORKER_ID} --timeout 120 || qm stop ${VM_WORKER_ID}"
+      log_ok "k3s-worker-01 stopped (10 GiB RAM freed on mothership; VM disk preserved until Packer build succeeds)."
     fi
-    log_ok "Terraform plan verified safe (micro_nas untouched)."
   fi
 
-  log_info "Provisioning Ubuntu 26.04.1 LTS K3s VMs from Template ${TEMPLATE_VM_ID}..."
-  run_cmd make -C "${ROOT_DIR}" t-apply-infra
+  # 1. Remove old Packer template ID 777 so Packer can bake fresh Ubuntu 26.04.1 template
+  if [[ "${SKIP_PACKER_BUILD:-0}" == "1" ]]; then
+    log_info "SKIP_PACKER_BUILD=1 set — reusing freshly baked VM Template ID ${TEMPLATE_VM_ID}."
+  else
+    log_info "Rotating existing VM Template ID ${TEMPLATE_VM_ID} on mothership (if present)..."
+    assert_not_nas_id "${TEMPLATE_VM_ID}"
+    ssh_mut "${PVE_HOST}" "if qm status ${TEMPLATE_VM_ID} >/dev/null 2>&1; then qm destroy ${TEMPLATE_VM_ID} --purge; fi"
+
+    log_info "Baking fresh Ubuntu 26.04.1 LTS golden template (ID ${TEMPLATE_VM_ID}) via Packer..."
+    run_cmd make -C "${ROOT_DIR}" p-build
+  fi
+
+  # 2. Targeted destruction & re-provisioning of stateless compute VMs ONLY (never destroy-all!)
+  if [[ "${SKIP_VM_PROVISION:-0}" == "1" ]]; then
+    log_info "SKIP_VM_PROVISION=1 set — reusing already provisioned Ubuntu 26.04.1 K3s VMs."
+  else
+    log_info "Destroying old K3s worker and control-plane VMs via targeted Makefile helpers..."
+    run_cmd make -C "${ROOT_DIR}" destroy-workers
+    run_cmd make -C "${ROOT_DIR}" destroy-manager
+
+    # 3. Verify Terraform plan touches ONLY compute resources and leaves micro_nas untouched
+    log_info "Validating Terraform compute plan (verifying micro_nas is untouched)..."
+    if [[ "${DRY_RUN}" != "1" ]]; then
+      terraform -chdir="${TERRAFORM_DIR}" validate
+      PLAN_TXT="${RUN_DIR}/infra-rebuild-plan.txt"
+      terraform -chdir="${TERRAFORM_DIR}" plan -no-color \
+        -target=proxmox_virtual_environment_vm.k3s_control \
+        -target=proxmox_virtual_environment_vm.k3s_worker \
+        -target=proxmox_virtual_environment_container.micro_nas > "${PLAN_TXT}"
+      if grep -E 'proxmox_virtual_environment_container\.micro_nas.*(destroyed|replaced)' "${PLAN_TXT}"; then
+        log_err "SAFETY ABORT: Terraform plan indicates micro_nas would be destroyed or replaced! Check ${PLAN_TXT}."
+        exit 1
+      fi
+      log_ok "Terraform plan verified safe (micro_nas untouched)."
+    fi
+
+    log_info "Provisioning Ubuntu 26.04.1 LTS K3s VMs from Template ${TEMPLATE_VM_ID}..."
+    run_cmd make -C "${ROOT_DIR}" t-apply-infra
+  fi
 
   # 4. Wait for SSH on rebuilt VMs, refresh host keys, and pull fresh kubeconfig
   wait_for_tcp "${CONTROL_IP}" "22" "k3s-control-01 SSH" 240
@@ -257,6 +307,28 @@ run_vms_upgrade() {
   run_cmd make -C "${ROOT_DIR}" wait-for-cluster
 
   if [[ "${DRY_RUN}" != "1" ]]; then
+    # Sync the fresh control-plane K10<CA-HASH>::server:<secret> node-token to k3s-worker-01
+    # (a rebuilt control plane generates a new cluster CA, invalidating previous K10 CA prefixes)
+    log_info "Syncing fresh control-plane K10 CA node-token onto k3s-worker-01..."
+    python3 - "${CONTROL_HOST}" "${WORKER_HOST}" "${CONTROL_IP}" "${TERRAFORM_DIR}/terraform.tfvars" <<'PY'
+import re, subprocess, sys
+ctrl_host, work_host, ctrl_ip, tfvars_path = sys.argv[1:5]
+tok = subprocess.check_output(["ssh", "-o", "BatchMode=yes", ctrl_host, "sudo cat /var/lib/rancher/k3s/server/node-token"], text=True).strip()
+if tok.startswith("K10"):
+    cfg = f'server: "https://{ctrl_ip}:6443"\ntoken: "{tok}"\nnode-name: "k3s-worker-01"\n'
+    subprocess.run(
+        ["ssh", "-o", "BatchMode=yes", work_host,
+         "sudo tee /etc/rancher/k3s/config.yaml /etc/rancher/k3s/config.yaml.cloudinit /etc/rancher/k3s/config.yaml.bak >/dev/null && "
+         "sudo chmod 0600 /etc/rancher/k3s/config.yaml /etc/rancher/k3s/config.yaml.cloudinit /etc/rancher/k3s/config.yaml.bak && "
+         "sudo systemctl restart k3s-agent"],
+        input=cfg, text=True, check=True
+    )
+    txt = open(tfvars_path).read()
+    new_txt, n = re.subn(r'^(\s*k3s_share_token\s*=\s*)"[^"]*"', lambda m: m.group(1) + f'"{tok}"', txt, count=1, flags=re.M)
+    if n == 1:
+        open(tfvars_path, "w").write(new_txt)
+PY
+
     log_info "Waiting for k3s-worker-01 to join cluster and report Ready..."
     for _ in $(seq 1 48); do
       if kubectl get node k3s-worker-01 2>/dev/null | grep -qw "Ready"; then
@@ -265,6 +337,7 @@ run_vms_upgrade() {
       sleep 5
     done
     kubectl wait --for=condition=Ready node/k3s-control-01 node/k3s-worker-01 --timeout=120s
+    kubectl uncordon k3s-worker-01 >/dev/null 2>&1 || true
     kubectl taint nodes k3s-control-01 node-role.kubernetes.io/control-plane=true:NoSchedule --overwrite
     kubectl label nodes -l '!node-role.kubernetes.io/control-plane' node-role.kubernetes.io/worker=worker --overwrite
     log_ok "Both K3s nodes Ready with control-plane NoSchedule taint and worker role label."
@@ -303,14 +376,18 @@ run_vms_upgrade() {
   restore_local_pvc_archive "kube-system" "traefik" "deployment/traefik" "${ARTIFACT_DIR}/traefik-pvc.tar.gz"
 
   # 7. Deploy Observability & Production Applications
+  if [[ -f "${ARTIFACT_DIR}/monitoring-crds.json" ]]; then
+    log_info "Installing Prometheus Operator & Alloy CRDs before monitoring manifests..."
+    run_cmd kubectl apply --server-side --force-conflicts -f "${ARTIFACT_DIR}/monitoring-crds.json"
+  fi
   log_info "Deploying Observability stack (make grafana-up)..."
   run_cmd make -C "${ROOT_DIR}" grafana-up
 
   log_info "Deploying active production application workloads..."
   run_cmd make -C "${ROOT_DIR}" pihole-up homepage-up vaultwarden-up uptime-kuma-up plex-up media-sync-up jarvis-up
 
-  # Restore Uptime Kuma SQLite database into newly bound local-path PVC
-  restore_local_pvc_archive "networking" "uptime-kuma-pvc" "deployment/uptime-kuma" "${ARTIFACT_DIR}/uptime-kuma-pvc.tar.gz" "1000:1000"
+  # Restore Uptime Kuma SQLite database into newly bound local-path PVC (preserve root:root archive ownership)
+  restore_local_pvc_archive "networking" "uptime-kuma-pvc" "deployment/uptime-kuma" "${ARTIFACT_DIR}/uptime-kuma-pvc.tar.gz"
 }
 
 if [[ "${STAGE}" == "host" || "${STAGE}" == "all" ]]; then

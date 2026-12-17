@@ -144,14 +144,19 @@ else
   record_gate "FAIL" "Cluster Nodes" "Nodes not ready: ${NOT_READY:-missing}"
 fi
 
-# Pods Running (verify all container readiness columns X/Y have X==Y for Running pods)
-UNHEALTHY_PODS="$(kubectl get pods -A --no-headers 2>/dev/null | awk '
-  $4 != "Running" && $4 != "Completed" { print $1"/"$2"("$4")"; next }
-  $4 == "Running" {
-    split($3, r, "/");
-    if (r[1] != r[2]) print $1"/"$2"("r[1]"/"r[2]")";
-  }
-')"
+# Pods Running (wait up to 120s for freshly scheduled containers to pass readiness probes)
+UNHEALTHY_PODS=""
+for _ in $(seq 1 24); do
+  UNHEALTHY_PODS="$(kubectl get pods -A --no-headers 2>/dev/null | awk '
+    $4 != "Running" && $4 != "Completed" { print $1"/"$2"("$4")"; next }
+    $4 == "Running" {
+      split($3, r, "/");
+      if (r[1] != r[2]) print $1"/"$2"("r[1]"/"r[2]")";
+    }
+  ')"
+  [[ -z "${UNHEALTHY_PODS}" ]] && break
+  sleep 5
+done
 if [[ -z "${UNHEALTHY_PODS}" ]]; then
   TOTAL_RUNNING="$(kubectl get pods -A --no-headers 2>/dev/null | awk '$4 == "Running"' | wc -l | tr -d ' ')"
   record_gate "PASS" "Workload Readiness" "${TOTAL_RUNNING}/${TOTAL_RUNNING} Running pods have all containers Ready"

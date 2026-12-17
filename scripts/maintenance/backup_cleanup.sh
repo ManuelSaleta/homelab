@@ -154,7 +154,20 @@ if [[ -n "${GRAFANA_LOCAL_DIR}" ]]; then
   log_info "Declarative Grafana dashboard ConfigMaps in 'monitoring' namespace: ${DECL_DASH_COUNT} (archived PVC as fallback)"
 fi
 
-# 5. Loki local-path PVC (ephemeral logs — accepted loss unless BACKUP_LOKI=1)
+# 5. Monitoring CRDs (Prometheus Operator & Alloy CRDs not bundled in static prometheus-stack.yaml)
+if [[ "${DRY_RUN}" == "1" ]]; then
+  log_info "[DRY-RUN] Export monitoring.coreos.com & monitoring.grafana.com CRDs -> monitoring-crds.json"
+elif kubectl get --raw='/readyz' >/dev/null 2>&1; then
+  kubectl get crd -o json | jq '
+    .items |= map(
+      select(.metadata.name | test("(monitoring\\.coreos\\.com|monitoring\\.grafana\\.com)$"))
+      | del(.metadata.uid, .metadata.resourceVersion, .metadata.creationTimestamp, .metadata.generation, .metadata.managedFields, .status)
+    )
+  ' > "${ARTIFACT_DIR}/monitoring-crds.json"
+  log_ok "Exported $(jq '.items | length' "${ARTIFACT_DIR}/monitoring-crds.json") monitoring CRDs -> monitoring-crds.json"
+fi
+
+# 6. Loki local-path PVC (ephemeral logs — accepted loss unless BACKUP_LOKI=1)
 if [[ "${BACKUP_LOKI}" == "1" ]]; then
   LOKI_LOCAL_DIR="$(get_local_path_pvc_dir "monitoring" "storage-my-loki-0" || true)"
   if [[ -n "${LOKI_LOCAL_DIR}" ]]; then

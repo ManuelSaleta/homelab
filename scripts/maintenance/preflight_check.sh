@@ -76,10 +76,11 @@ else
   record_check "FAIL" "IaC Variable Files" "Missing terraform.tfvars or packer.pkrvars.hcl"
 fi
 
-if terraform -chdir="${TERRAFORM_DIR}" validate >/dev/null 2>&1; then
-  record_check "PASS" "Terraform Validate" "Configuration syntax & providers valid"
+if terraform -chdir="${TERRAFORM_DIR}" validate >/dev/null 2>&1 && \
+   terraform -chdir="${TERRAFORM_DIR}" plan -refresh=false -input=false >/dev/null 2>&1; then
+  record_check "PASS" "Terraform Validate" "Configuration syntax, providers & variable validation rules passed"
 else
-  record_check "FAIL" "Terraform Validate" "terraform -chdir=${TERRAFORM_DIR} validate failed"
+  record_check "FAIL" "Terraform Validate" "terraform validate or variable validation rules (plan -refresh=false) failed"
 fi
 
 if (cd "${PACKER_DIR}" && packer validate -var-file="packer.pkrvars.hcl" "ubuntu-vm-k3s.pkr.hcl" >/dev/null 2>&1); then
