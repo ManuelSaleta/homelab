@@ -65,9 +65,10 @@ source "proxmox-iso" "k3s_template" {
   tags                 = "k3s;Ubuntu;Template"
 
   # VM OS and Hardware details
-  os              = "l26" # Linux 2.6/3.x/4.x/5.x (64-bit)
-  cores           = 2     # 2 CPU cores
-  memory          = 2048  # 2 GB RAM
+  os              = "l26"  # Linux 2.6/3.x/4.x/5.x/6.x (64-bit)
+  cpu_type        = "host" # Expose host x86-64-v3/AES/PCLMUL flags required by Ubuntu 26.04 & workloads
+  cores           = 2      # 2 CPU cores
+  memory          = 2048   # 2 GB RAM
   scsi_controller = "virtio-scsi-pci"
 
   disks {
@@ -101,13 +102,14 @@ source "proxmox-iso" "k3s_template" {
   # This sequence sends keystrokes to the VM console to select the appropriate boot options and point to the autoinstall config. The {{ .HTTPIP }} and {{ .HTTPPort }} placeholders are dynamically replaced by Packer with the actual IP and port of the HTTP server.
   # The autoinstall config will be served from http://<packer_host_ip>:8688/user-data during the build, and the boot command tells the installer to fetch it from there.
   # Extremely time, and syntactically sensitive. BE CAREFUL TOUCHING THIS.
+  boot_wait = "6s"
   boot_command = [
-    "<esc><wait3>",
+    "<up><wait>",
     "c<wait3>",
     "linux /casper/vmlinuz autoinstall <wait>",
-    "\"ds=nocloud;s=http://{{ .HTTPIP }}:{{ .HTTPPort }}/\" <wait3>",
-    "---<enter><wait3>",
-    "initrd /casper/initrd<enter><wait3>",
+    "\"ds=nocloud;s=http://{{ .HTTPIP }}:{{ .HTTPPort }}/\" <wait>",
+    "---<enter><wait5>",
+    "initrd /casper/initrd<enter><wait8>",
     "boot<enter>"
   ]
 
