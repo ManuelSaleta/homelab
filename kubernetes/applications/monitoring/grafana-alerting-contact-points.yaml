@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-alerting-contact-points
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: grafana
+    app.kubernetes.io/instance: promstack
+    app.kubernetes.io/part-of: kube-prometheus-stack
+data:
+  contact-points.yaml: |-
+    apiVersion: 1
+    contactPoints:
+      - orgId: 1
+        name: jarvis-sharp-webhook
+        receivers:
+          - uid: jarvis_sharp_mcp_harness
+            type: webhook
+            disableResolveMessage: false
+            settings:
+              url: "http://jarvis-sharp-service.monitoring.svc.cluster.local:8080/api/v1/alerts/grafana"
+              httpMethod: "POST"
+              authorization_scheme: "Bearer"
+              authorization_credentials: "${JARVIS_WEBHOOK_SECRET}"
+              maxAlerts: 10
+    policies:
+      - orgId: 1
+        receiver: jarvis-sharp-webhook
+        group_by:
+          - grafana_folder
+          - alertname
+          - namespace
+        group_wait: 15s
+        group_interval: 2m
+        repeat_interval: 4h
+        routes:
+          - receiver: jarvis-sharp-webhook
+            object_matchers:
+              - ["grafana_folder", "=", "homelab-alerts"]
+            group_wait: 10s
+            group_interval: 1m
+            repeat_interval: 4h

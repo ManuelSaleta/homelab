@@ -1,11 +1,12 @@
 # ==============================================================================
-# Jarvis.Sharp - Homelab SlackOps, Alert Triage & Remediation Daemon
+# Jarvis.Sharp - Homelab MCP Server, Alert Triage Harness & Slack HITL Daemon
 # ==============================================================================
 # Namespace Rationale:
 #   Deployed in `monitoring` per AGENT.md functional domain isolation, as
-#   Jarvis.Sharp primarily triages Grafana/Loki alerts and performs cluster-wide
-#   pod/deployment diagnostics. Cross-namespace integrations (media-sync webhook,
-#   Plex API) communicate over cluster-local DNS (`*.media.svc.cluster.local`).
+#   Jarvis.Sharp exposes an in-cluster MCP server (`/mcp`) and consumes
+#   structured Grafana Unified Alerting webhooks (`/api/v1/alerts/grafana`) over
+#   `jarvis-sharp-service.monitoring.svc.cluster.local:8080`, triaging alerts
+#   with read-only MCP tools before awaiting admin HITL approval in Slack.
 # ==============================================================================
 apiVersion: v1
 kind: Namespace
@@ -30,11 +31,14 @@ metadata:
     app.kubernetes.io/name: jarvis-sharp
 rules:
   - apiGroups: [""]
-    resources: ["pods", "pods/log"]
+    resources: ["pods", "pods/log", "events", "services", "nodes"]
+    verbs: ["get", "list"]
+  - apiGroups: ["apps"]
+    resources: ["replicasets", "statefulsets", "daemonsets"]
     verbs: ["get", "list"]
   - apiGroups: ["apps"]
     resources: ["deployments"]
-    verbs: ["get", "patch"]
+    verbs: ["get", "list", "patch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -106,6 +110,10 @@ spec:
               value: "America/New_York"
             - name: CANDIDATE_STATE_PATH
               value: "/state/candidates.json"
+            - name: INCIDENT_STATE_PATH
+              value: "/state/incidents.json"
+            - name: ALERT_DEDUP_COOLDOWN_SECONDS
+              value: "300"
             - name: EXISTING_MOVIES_INDEX_PATH
               value: "/state/existing-movies.json"
             - name: MEDIA_SYNC_WEBHOOK_URL
@@ -192,6 +200,24 @@ spec:
             - name: jarvis-state
               mountPath: /state
       volumes:
-        # Ephemeral state for 24h candidate batches and existing-movies index cache
+        # Ephemeral state for 24h candidate batches, HITL incident proposals, and existing-movies cache
         - name: jarvis-state
           emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jarvis-sharp-service
+  namespace: monitoring
+  labels:
+    app: jarvis-sharp
+    app.kubernetes.io/name: jarvis-sharp
+spec:
+  type: ClusterIP
+  selector:
+    app: jarvis-sharp
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP

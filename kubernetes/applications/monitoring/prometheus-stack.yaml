@@ -1850,6 +1850,9 @@ spec:
             - name: loki-alerts
               mountPath: "/etc/grafana/provisioning/alerting/loki-alerts.yaml"
               subPath: loki-alerts.yaml
+            - name: jarvis-contact-points
+              mountPath: "/etc/grafana/provisioning/alerting/contact-points.yaml"
+              subPath: contact-points.yaml
           ports:
             - name: grafana
               containerPort: 3000
@@ -1888,6 +1891,12 @@ spec:
               value: /etc/grafana/provisioning
             - name: GF_UNIFIED_STORAGE_INDEX_PATH
               value: /var/lib/grafana-search/bleve
+            - name: JARVIS_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: jarvis-secrets
+                  key: webhook-secret-token
+                  optional: true
           livenessProbe:
             failureThreshold: 10
             httpGet:
@@ -1918,6 +1927,9 @@ spec:
         - name: loki-alerts
           configMap:
             name: grafana-loki-alerts
+        - name: jarvis-contact-points
+          configMap:
+            name: grafana-alerting-contact-points
 ---
 # Source: kube-prometheus-stack/charts/kube-state-metrics/templates/deployment.yaml
 apiVersion: apps/v1

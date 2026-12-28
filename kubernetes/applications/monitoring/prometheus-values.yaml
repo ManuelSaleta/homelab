@@ -67,11 +67,22 @@ grafana:
       url: http://my-loki-gateway.monitoring.svc.cluster.local
       jsonData:
         maxLines: 1000
+  envValueFrom:
+    JARVIS_WEBHOOK_SECRET:
+      secretKeyRef:
+        name: jarvis-secrets
+        key: webhook-secret-token
+        optional: true
   extraConfigmapMounts:
     - name: loki-alerts
       mountPath: /etc/grafana/provisioning/alerting/loki-alerts.yaml
       subPath: loki-alerts.yaml
       configMap: grafana-loki-alerts
+      readOnly: true
+    - name: jarvis-contact-points
+      mountPath: /etc/grafana/provisioning/alerting/contact-points.yaml
+      subPath: contact-points.yaml
+      configMap: grafana-alerting-contact-points
       readOnly: true
 prometheus:
   prometheusSpec:

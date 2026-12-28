@@ -1,8 +1,8 @@
 # ADR 002: Zero-Trust Slack ChatOps Gateway & Antigravity MCP Server Integration
 
 - **Status:** Accepted
-- **Date:** 2026-11-11
-- **Related Issues:** [#39](https://github.com/ManuelSaleta/homelab/issues/39), [#42](https://github.com/ManuelSaleta/homelab/issues/42), [#80](https://github.com/ManuelSaleta/homelab/issues/80)
+- **Date:** 2026-11-11 (Updated 2026-12-18 for in-cluster `Jarvis.Sharp` MCP Server & Grafana HITL Harness)
+- **Related Issues:** [#39](https://github.com/ManuelSaleta/homelab/issues/39), [#42](https://github.com/ManuelSaleta/homelab/issues/42), [#80](https://github.com/ManuelSaleta/homelab/issues/80), [#87](https://github.com/ManuelSaleta/homelab/issues/87)
 
 ---
 
@@ -81,13 +81,12 @@ flowchart TD
 
 ---
 
-## 4. Grafana Alert Ingestion & Automated Triage Workflow
+## 4. Grafana Alert Ingestion, MCP Triage & HITL Approval Workflow
 
-1. **Alert Routing**: `promstack-grafana` (`monitoring` namespace) posts firing alerts to `#homelab-alerts`.
-2. **Socket Mode Interception**: The ChatOps gateway detects new alert messages in `SLACK_ALERTS_CHANNEL`.
-3. **Automated Non-Destructive Diagnosis**: The gateway invokes `k8s_get_pod_diagnostics`, `ssh_node_health_check`, and the `AntigravityBridge` to determine the root cause (e.g., `OOMKilled`, WireGuard handshake timeout, NFS stale mount).
-4. **Interactive Remediation**: The gateway replies in the alert's Slack thread with the diagnosis and renders three interactive Block Kit buttons:
-   - `[🔄 Restart Deployment]` (`remediate_restart_deployment`)
-   - `[📜 View Full Logs]` (`remediate_view_logs`)
-   - `[❌ Dismiss]` (`remediate_dismiss`)
-5. **Verified Execution**: Clicking `[🔄 Restart Deployment]` verifies the clicker's `user_id` against `USER_WHITELIST`, executes `k8s_restart_deployment(namespace, deployment)`, and updates the thread with rollout status.
+1. **Declarative Webhook Delivery**: `promstack-grafana` (`monitoring` namespace) provisions `grafana-alerting-contact-points` to deliver structured Unified Alerting payloads (`firing` and `resolved`) directly over cluster-local HTTP (`POST http://jarvis-sharp-service.monitoring.svc.cluster.local:8080/api/v1/alerts/grafana`, authenticated via `Authorization: Bearer ${JARVIS_WEBHOOK_SECRET}`).
+2. **Read-Only MCP Diagnostic Triage**: `Jarvis.Sharp`'s embedded MCP-client triage harness connects to its local `ModelContextProtocol` server (`/mcp`), filtering strictly to read-only diagnostic tools (`query_loki_logs`, `get_pod_diagnostics`, `list_namespace_events`, `get_workload_status`, `query_plex_library`, `read_slack_thread`) to synthesize a root-cause analysis and candidate remediation actions.
+3. **Stateful `#homelab-alerts` Proposal (`Simple.Sdk`)**: `Jarvis.Sharp` persists the incident in `IncidentStateStore` (`PendingApproval`) and posts a dynamic Block Kit proposal card to `#homelab-alerts` (`SLACK_ALERTS_CHANNEL`) via `Simple.Sdk` (`IClientProvider<SlackClient>.PostAsync`):
+   - `[✅ Approve: <Proposed Action>]` (`hitl_approve_action`)
+   - `[📜 Diagnostic Trace]` (`hitl_view_trace`)
+   - `[❌ Reject / Dismiss]` (`hitl_reject_proposal`)
+4. **Human-in-the-Loop (HITL) Execution & Thread Refinement**: Jarvis waits for whitelisted admin input (`USER_WHITELIST`). Admins may reply `@jarvis` in the incident thread to refine the diagnosis/proposal or click `[✅ Approve]`, which atomically claims the incident (`PendingApproval` → `Executing`), invokes the approved mutating MCP tool (`restart_deployment` / `trigger_media_sync`), updates the proposal card in-place via `Simple.Sdk` (`UpdateAsync`), and records the outcome in-thread. If Grafana sends a `resolved` webhook first, pending proposals auto-close in-place.
