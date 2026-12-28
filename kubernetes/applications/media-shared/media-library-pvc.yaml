@@ -1,0 +1,41 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: media
+---
+# Shared Media Library Persistent Volume & Claim (NFS on micro-nas)
+# Mounted RW by media-sync/Radarr and readOnly by Plex/Jellyfin.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: media-library-pv
+  labels:
+    type: nfs
+    app: media-shared
+spec:
+  capacity:
+    storage: 500Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  nfs:
+    server: 192.168.1.250
+    path: /mnt/export/storage/plex/media
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: media-library-pvc
+  namespace: media
+  labels:
+    app: media-shared
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: ""
+  resources:
+    requests:
+      storage: 500Gi
+  volumeName: media-library-pv

@@ -607,7 +607,7 @@ spec:
             claimName: radarr-config-pvc
         - name: plex-media
           persistentVolumeClaim:
-            claimName: plex-media-pvc
+            claimName: media-library-pvc
         - name: qbit-config
           persistentVolumeClaim:
             claimName: qbit-config-pvc

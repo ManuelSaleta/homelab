@@ -55,7 +55,7 @@ DELETE_YAML = DOMAIN_NAME=$(DOMAIN_NAME) HOMELAB_DOMAIN=$(DOMAIN_NAME) TEST_DOMA
 .PHONY: p-init p-validate p-build p-debug p-clean
 .PHONY: t-init t-validate t-clean t-plan-infra t-apply-infra t-plan-k3s t-apply-k3s
 .PHONY: infra-up infra-down infra-status disable-servicelb
-.PHONY: apps-up apps-down apps-status karakeep-up karakeep-down vaultwarden-up vaultwarden-down pihole-up pihole-down homepage-up homepage-down grafana-up grafana-down navidrome-up navidrome-down plex-up plex-down jellyfin-up jellyfin-down uptime-kuma-up uptime-kuma-down media-sync-up media-sync-down jarvis-up jarvis-down
+.PHONY: apps-up apps-down apps-status karakeep-up karakeep-down vaultwarden-up vaultwarden-down pihole-up pihole-down homepage-up homepage-down grafana-up grafana-down navidrome-up navidrome-down media-shared-up plex-up plex-down jellyfin-up jellyfin-down uptime-kuma-up uptime-kuma-down media-sync-up media-sync-down jarvis-up jarvis-down
 .PHONY: wait-for-cluster deploy-all redeploy-workers redeploy-all destroy-workers destroy-manager destroy-all drain-worker-02
 .PHONY: install-loki install-alloy install-promstack grafana-pass promstack-install-all promstack-clean
 .PHONY: test-render test-validate test-up test-verify test-down promote rollback-prod
@@ -390,15 +390,17 @@ uptime-kuma-down:
 
 grafana-up:
 	@echo "📊 Deploying Grafana & Logging Stack (Domain: $(HOMELAB_DOMAIN))..."
+	kubectl apply -f $(APPS_DIR)/monitoring/grafana-loki-alerts.yaml
+	kubectl apply -f $(APPS_DIR)/monitoring/grafana-alerting-contact-points.yaml
 	$(call APPLY_YAML,$(APPS_DIR)/monitoring/prometheus-stack.yaml)
 	kubectl apply -f $(APPS_DIR)/monitoring/loki.yaml
 	kubectl apply -f $(APPS_DIR)/monitoring/alloy.yaml
 	kubectl apply -f $(APPS_DIR)/monitoring/log-dashboards.yaml
 	kubectl apply -f $(APPS_DIR)/monitoring/media-acquisition-dashboard.yaml
-	kubectl apply -f $(APPS_DIR)/monitoring/grafana-loki-alerts.yaml
 
 grafana-down:
 	@echo "💥 Removing Grafana & Logging Stack..."
+	kubectl delete -f $(APPS_DIR)/monitoring/grafana-alerting-contact-points.yaml --ignore-not-found
 	kubectl delete -f $(APPS_DIR)/monitoring/grafana-loki-alerts.yaml --ignore-not-found
 	kubectl delete -f $(APPS_DIR)/monitoring/media-acquisition-dashboard.yaml --ignore-not-found
 	kubectl delete -f $(APPS_DIR)/monitoring/log-dashboards.yaml --ignore-not-found
@@ -414,7 +416,11 @@ navidrome-down:
 	@echo "💥 Removing Navidrome Deployment..."
 	$(call DELETE_YAML,$(APPS_DIR)/navidrome/navidrome-deployment.yaml)
 
-plex-up:
+media-shared-up:
+	@echo "💾 Deploying Shared Media Library PV/PVC..."
+	$(call APPLY_YAML,$(APPS_DIR)/media-shared/media-library-pvc.yaml)
+
+plex-up: media-shared-up
 	@echo "🎬 Deploying Plex Media Server (Domain: $(HOMELAB_DOMAIN))..."
 	$(call APPLY_YAML,$(APPS_DIR)/plex/plex-deployment.yaml)
 
@@ -422,7 +428,7 @@ plex-down:
 	@echo "💥 Removing Plex Media Server Deployment..."
 	$(call DELETE_YAML,$(APPS_DIR)/plex/plex-deployment.yaml)
 
-jellyfin-up:
+jellyfin-up: media-shared-up
 	@echo "🍿 Deploying Jellyfin Media Server (Domain: $(HOMELAB_DOMAIN))..."
 	$(call APPLY_YAML,$(APPS_DIR)/jellyfin/jellyfin-deployment.yaml)
 
@@ -430,7 +436,7 @@ jellyfin-down:
 	@echo "💥 Removing Jellyfin Media Server Deployment..."
 	$(call DELETE_YAML,$(APPS_DIR)/jellyfin/jellyfin-deployment.yaml)
 
-media-sync-up:
+media-sync-up: media-shared-up
 	@echo "⚡ Deploying Media Acquisition & VPN Sync Pipeline (Domain: $(HOMELAB_DOMAIN))..."
 	$(call APPLY_YAML,$(APPS_DIR)/media-sync/media-sync-deployment.yaml)
 
@@ -446,7 +452,7 @@ jarvis-down:
 	@echo "💥 Removing Jarvis.Sharp SlackOps Daemon..."
 	$(call DELETE_YAML,$(APPS_DIR)/jarvis-sharp/jarvis-deployment.yaml)
 
-apps-up: pihole-up homepage-up vaultwarden-up karakeep-up uptime-kuma-up navidrome-up plex-up jellyfin-up media-sync-up jarvis-up ## Deploy all applications at once
+apps-up: pihole-up homepage-up vaultwarden-up karakeep-up uptime-kuma-up navidrome-up media-shared-up plex-up jellyfin-up media-sync-up jarvis-up ## Deploy all applications at once
 	@echo "✅ All applications applied successfully with domain: $(HOMELAB_DOMAIN)."
 
 apps-down: ## Tear down all cluster workloads with a safety step
@@ -458,7 +464,7 @@ apps-status:
 	@echo "🔍 Checking Application Status..."
 	kubectl get pods,deployments,ingress -n networking
 	kubectl get pods,deployments,ingress -n media
-	kubectl get pods,deployments -n monitoring -l app=jarvis-sharp
+	kubectl get pods,deployments,svc -n monitoring -l app=jarvis-sharp
 
 
 

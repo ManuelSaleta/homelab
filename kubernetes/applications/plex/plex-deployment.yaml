@@ -3,38 +3,7 @@ kind: Namespace
 metadata:
   name: media
 ---
-# 1. Media Library Persistent Volume & Claim
-apiVersion: v1
-kind: PersistentVolume
-metadata:
-  name: plex-media-pv
-spec:
-  capacity:
-    storage: 500Gi
-  volumeMode: Filesystem
-  accessModes:
-    - ReadWriteMany
-  persistentVolumeReclaimPolicy: Retain
-  storageClassName: ""
-  nfs:
-    server: 192.168.1.250
-    path: /mnt/export/storage/plex/media
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: plex-media-pvc
-  namespace: media
-spec:
-  accessModes:
-    - ReadWriteMany
-  storageClassName: ""
-  resources:
-    requests:
-      storage: 500Gi
-  volumeName: plex-media-pv
----
-# 2. Plex Configuration & Database Persistent Volume & Claim
+# 1. Plex Configuration & Database Persistent Volume & Claim
 apiVersion: v1
 kind: PersistentVolume
 metadata:
@@ -153,7 +122,7 @@ spec:
       volumes:
         - name: plex-media-mount
           persistentVolumeClaim:
-            claimName: plex-media-pvc
+            claimName: media-library-pvc
         - name: plex-persistent-config
           persistentVolumeClaim:
             claimName: plex-config-pvc

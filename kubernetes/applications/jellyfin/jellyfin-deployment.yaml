@@ -3,41 +3,7 @@ kind: Namespace
 metadata:
   name: media
 ---
-# 1. Media Library Persistent Volume & Claim (Shares identical NFS library with Plex)
-apiVersion: v1
-kind: PersistentVolume
-metadata:
-  name: jellyfin-media-pv
-  labels:
-    type: nfs
-    app: jellyfin
-spec:
-  capacity:
-    storage: 500Gi
-  volumeMode: Filesystem
-  accessModes:
-    - ReadOnlyMany
-  persistentVolumeReclaimPolicy: Retain
-  storageClassName: ""
-  nfs:
-    server: 192.168.1.250
-    path: /mnt/export/storage/plex/media
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: jellyfin-media-pvc
-  namespace: media
-spec:
-  accessModes:
-    - ReadOnlyMany
-  storageClassName: ""
-  resources:
-    requests:
-      storage: 500Gi
-  volumeName: jellyfin-media-pv
----
-# 2. Jellyfin Server Configuration & Database Persistent Volume & Claim
+# 1. Jellyfin Server Configuration & Database Persistent Volume & Claim
 apiVersion: v1
 kind: PersistentVolume
 metadata:
@@ -134,7 +100,7 @@ spec:
       volumes:
         - name: jellyfin-media-mount
           persistentVolumeClaim:
-            claimName: jellyfin-media-pvc
+            claimName: media-library-pvc
         - name: jellyfin-persistent-config
           persistentVolumeClaim:
             claimName: jellyfin-config-pvc
